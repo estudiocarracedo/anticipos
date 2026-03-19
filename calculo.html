@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Estudio Carracedo — Gestión de Operaciones Aduaneras</title>
+<style>
+  /* ================================================================
+     VARIABLES Y RESET GLOBAL
+  ================================================================ */
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg-base:       #060b14;
+    --bg-panel:      #0c1525;
+    --bg-card:       #111e33;
+    --bg-card-hover: #162540;
+    --bg-input:      #0a1628;
+    --border:        #1c3058;
+    --border-glow:   #1e4e8c;
+    --accent:        #17a8f5;
+    --accent-dim:    #0d6ea8;
+    --accent-glow:   rgba(23,168,245,0.18);
+    --accent2:       #00e5c8;
+    --accent2-glow:  rgba(0,229,200,0.14);
+    --danger:        #f55252;
+    --warning:       #f5b317;
+    --success:       #27d98e;
+    --text-primary:  #e8f0f8;
+    --text-secondary:#7a9dc0;
+    --text-muted:    #3d5a7a;
+    --shadow:        0 4px 24px rgba(0,0,0,0.55);
+    --shadow-glow:   0 0 24px rgba(23,168,245,0.12);
+    --radius:        10px;
+    --radius-lg:     16px;
+    --font-main:     'DM Sans', sans-serif;
+    --font-mono:     'DM Mono', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 15px; }
+
+  body {
+    background: var(--bg-base);
+    color: var(--text-primary);
+    font-family: var(--font-main);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(23,168,245,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(23,168,245,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg-base); }
+  ::-webkit-scrollbar-thumb { background: var(--border-glow); border-radius: 99px; }
+
+  /* ================================================================
+     LAYOUT
+  ================================================================ */
+  #app { position: relative; z-index: 1; display: grid; grid-template-rows: auto 1fr; min-height: 100vh; }
+
+  #header {
+    background: linear-gradient(90deg, #060d1e 0%, #0a1828 60%, #060d1e 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 0 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .header-brand { display: flex; align-items: center; gap: 12px; }
+
+  .header-logo {
+    width: 34px; height: 34px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+
+  .header-title { font-size: 1.1rem; font-weight: 700; letter-spacing: 0.03em; color: var(--text-primary); }
+  .header-title span { color: var(--accent); }
+  .header-subtitle { font-size: 0.72rem; color: var(--text-muted); letter-spacing: 0.05em; text-transform: uppercase; }
+  .header-actions { display: flex; align-items: center; gap: 10px; }
+
+  #main {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    height: calc(100vh - 60px);
+    overflow: hidden;
+  }
+
+  /* SIDEBAR */
+  #sidebar {
+    background: var(--bg-panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sidebar-header { padding: 16px 18px 12px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+
+  .sidebar-title {
+    font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--text-muted); margin-bottom: 10px;
+  }
+
+  #searchBox {
+    width: 100%; background: var(--bg-input); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text-primary);
+    padding: 8px 12px 8px 34px; font-size: 0.82rem; font-family: var(--font-main);
+    outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  #searchBox:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+
+  .search-wrap { position: relative; }
+
+  .search-wrap::before {
+    content: '⌕'; position: absolute; left: 10px; top: 50%;
+    transform: translateY(-50%); color: var(--text-muted); font-size: 1rem; pointer-events: none;
+  }
+
+  #operacionesList { flex: 1; overflow-y: auto; padding: 8px; }
+
+  .op-item {
+    padding: 12px 14px; border-radius: var(--radius); cursor: pointer;
+    border: 1px solid transparent; margin-bottom: 4px;
+    transition: all 0.15s ease; position: relative;
+  }
+
+  .op-item:hover { background: var(--bg-card-hover); border-color: var(--border); }
+  .op-item.active { background: var(--bg-card); border-color: var(--accent); box-shadow: 0 0 12px var(--accent-glow); }
+
+  .op-item-code { font-size: 0.72rem; font-family: var(--font-mono); color: var(--accent); font-weight: 500; margin-bottom: 2px; }
+  .op-item-client { font-size: 0.85rem; font-weight: 600; color: var(--text-primary); margin-bottom: 2px; }
+  .op-item-meta { font-size: 0.72rem; color: var(--text-muted); display: flex; gap: 8px; align-items: center; }
+
+  .op-item-type {
+    background: rgba(23,168,245,0.12); color: var(--accent);
+    padding: 1px 7px; border-radius: 99px; font-size: 0.68rem; font-weight: 600;
+  }
+
+  .op-item-delete {
+    position: absolute; top: 50%; right: 10px; transform: translateY(-50%);
+    background: rgba(245,82,82,0.12); border: 1px solid rgba(245,82,82,0.25);
+    border-radius: 6px; color: var(--danger); width: 28px; height: 28px;
+    display: flex; align-items: center; justify-content: center; font-size: 0.85rem;
+    cursor: pointer; opacity: 0; transition: opacity 0.15s, background 0.15s;
+  }
+
+  .op-item:hover .op-item-delete { opacity: 1; }
+  .op-item-delete:hover { background: rgba(245,82,82,0.28) !important; border-color: var(--danger) !important; }
+
+  .op-empty { text-align: center; color: var(--text-muted); font-size: 0.82rem; padding: 32px 16px; }
+
+  /* CONTENT */
+  #content { overflow-y: auto; padding: 24px 28px; display: flex; flex-direction: column; gap: 20px; }
+
+  /* ================================================================
+     BARRA TIPO DE CAMBIO + % HONORARIOS
+  ================================================================ */
+  #barraCambio {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    background: var(--bg-card);
+    border: 1px solid var(--border-glow);
+    border-radius: var(--radius-lg);
+    padding: 0;
+    box-shadow: var(--shadow), 0 0 20px rgba(0,229,200,0.06);
+    position: relative;
+    overflow: hidden;
+  }
+
+  #barraCambio::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent2) 0%, var(--accent) 50%, transparent 100%);
+  }
+
+  .barra-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 16px 22px;
+  }
+
+  .barra-item + .barra-item {
+    border-left: 1px solid var(--border);
+  }
+
+  .barra-label {
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .barra-pill {
+    font-size: 0.6rem; font-weight: 700; padding: 1px 7px;
+    border-radius: 99px; letter-spacing: 0.04em;
+  }
+
+  .barra-pill-teal {
+    background: rgba(0,229,200,0.13); color: var(--accent2);
+    border: 1px solid rgba(0,229,200,0.28);
+  }
+
+  .barra-pill-warn {
+    background: rgba(245,179,23,0.13); color: var(--warning);
+    border: 1px solid rgba(245,179,23,0.28);
+  }
+
+  .barra-input {
+    background: var(--bg-input);
+    border: 1px solid var(--border-glow);
+    border-radius: 8px;
+    color: var(--accent2);
+    font-family: var(--font-mono);
+    font-size: 1.15rem;
+    font-weight: 500;
+    padding: 7px 13px;
+    outline: none;
+    width: 100%;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .barra-input:focus {
+    border-color: var(--accent2);
+    box-shadow: 0 0 0 3px var(--accent2-glow);
+  }
+
+  .barra-input.pct {
+    color: var(--warning);
+  }
+
+  .barra-input.pct:focus {
+    border-color: var(--warning);
+    box-shadow: 0 0 0 3px rgba(245,179,23,0.14);
+  }
+
+  .barra-hint { font-size: 0.68rem; color: var(--text-muted); font-family: var(--font-mono); }
+
+  /* ================================================================
+     CARDS
+  ================================================================ */
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 22px 24px; box-shadow: var(--shadow);
+  }
+
+  .card-title {
+    font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--text-muted); margin-bottom: 18px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .card-title .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); flex-shrink: 0; box-shadow: 0 0 8px var(--accent);
+  }
+
+  /* ================================================================
+     FORM GRID
+  ================================================================ */
+  .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .form-grid .span-2 { grid-column: span 2; }
+  .form-grid .span-3 { grid-column: span 3; }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+
+  .field label {
+    font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--text-secondary);
+  }
+
+  .field label .ctag {
+    font-size: 0.62rem; background: rgba(0,229,200,0.12);
+    color: var(--accent2); border: 1px solid rgba(0,229,200,0.28);
+    border-radius: 4px; padding: 0 5px; margin-left: 5px; vertical-align: middle;
+  }
+
+  .field input, .field select, .field textarea {
+    background: var(--bg-input); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text-primary);
+    padding: 9px 13px; font-size: 0.88rem; font-family: var(--font-main);
+    outline: none; transition: border-color 0.2s, box-shadow 0.2s; width: 100%;
+  }
+
+  .field input:focus, .field select:focus, .field textarea:focus {
+    border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  /* Valor ANA en cian (es USD) */
+  #fValorANA {
+    color: var(--accent2); font-family: var(--font-mono);
+    font-size: 0.95rem; border-color: rgba(0,229,200,0.3);
+  }
+
+  #fValorANA:focus { border-color: var(--accent2); box-shadow: 0 0 0 3px var(--accent2-glow); }
+
+  .field textarea { resize: vertical; min-height: 70px; }
+  .field select option { background: var(--bg-card); }
+
+  /* ================================================================
+     TABLA CONCEPTOS
+  ================================================================ */
+  #conceptosTable { width: 100%; border-collapse: collapse; }
+
+  #conceptosTable th {
+    font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--text-muted);
+    text-align: left; padding: 0 10px 10px; border-bottom: 1px solid var(--border);
+  }
+
+  #conceptosTable th:last-child { text-align: center; }
+  #conceptosTable td { padding: 6px 10px; vertical-align: middle; }
+
+  .concepto-nombre {
+    background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text-primary); padding: 7px 10px; font-size: 0.85rem;
+    font-family: var(--font-main); outline: none; width: 100%; transition: border-color 0.2s;
+  }
+
+  .concepto-nombre:focus { border-color: var(--accent); }
+
+  .concepto-valor {
+    background: var(--bg-input); border: 1px solid var(--border); border-radius: 6px;
+    color: var(--accent2); padding: 7px 10px; font-size: 0.88rem;
+    font-family: var(--font-mono); outline: none; width: 160px;
+    text-align: right; transition: border-color 0.2s;
+  }
+
+  .concepto-valor:focus { border-color: var(--accent2); }
+
+  .btn-del-concepto {
+    background: rgba(245,82,82,0.1); border: 1px solid rgba(245,82,82,0.25);
+    border-radius: 6px; color: var(--danger); width: 30px; height: 30px;
+    cursor: pointer; font-size: 0.9rem; display: flex;
+    align-items: center; justify-content: center; margin: auto; transition: all 0.15s;
+  }
+
+  .btn-del-concepto:hover { background: rgba(245,82,82,0.22); border-color: var(--danger); }
+
+  /* Fila honorarios: USD + ARS */
+  .row-honorarios td {
+    background: rgba(23,168,245,0.04);
+    border-top: 1px solid rgba(23,168,245,0.12);
+    border-bottom: 1px solid rgba(23,168,245,0.12);
+    padding-top: 11px; padding-bottom: 11px;
+  }
+
+  .row-honorarios .hlbl { font-size: 0.83rem; color: var(--accent); font-weight: 700; }
+
+  .row-honorarios .hbadge {
+    font-size: 0.64rem; background: rgba(23,168,245,0.13); color: var(--accent);
+    border: 1px solid rgba(23,168,245,0.3); border-radius: 99px;
+    padding: 1px 8px; margin-left: 7px; vertical-align: middle;
+  }
+
+  .hdual { display: flex; align-items: center; gap: 9px; justify-content: flex-end; }
+  .husd { font-family: var(--font-mono); font-size: 0.88rem; color: var(--accent2); font-weight: 600; white-space: nowrap; }
+  .hsep { color: var(--text-muted); font-size: 0.8rem; }
+  .hars { font-family: var(--font-mono); font-size: 0.88rem; color: var(--accent); font-weight: 600; white-space: nowrap; }
+
+  /* ================================================================
+     PANEL DE TOTALES
+  ================================================================ */
+  #panelTotales {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+
+  .total-card {
+    background: var(--bg-panel); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 18px 20px;
+    display: flex; flex-direction: column; gap: 4px;
+    position: relative; overflow: hidden;
+  }
+
+  .total-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  }
+
+  .total-card.t-ana::before   { background: linear-gradient(90deg, var(--accent2), transparent); }
+  .total-card.t-neto::before  { background: linear-gradient(90deg, var(--accent), transparent); }
+  .total-card.t-iva::before   { background: linear-gradient(90deg, var(--warning), transparent); }
+  .total-card.t-total::before { background: linear-gradient(90deg, var(--success), transparent); }
+
+  .total-card.t-total {
+    background: linear-gradient(135deg, #0d1f10 0%, #111e33 100%);
+    border-color: rgba(39,217,142,0.3);
+    box-shadow: 0 0 24px rgba(39,217,142,0.08);
+  }
+
+  .total-label {
+    font-size: 0.64rem; font-weight: 700; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--text-muted);
+  }
+
+  .total-card.t-total .total-label { color: rgba(39,217,142,0.7); }
+
+  /* Etiqueta de moneda inline */
+  .cpill {
+    display: inline-block; font-size: 0.57rem; font-weight: 700; letter-spacing: 0.06em;
+    padding: 1px 5px; border-radius: 4px; vertical-align: middle; margin-right: 3px;
+  }
+
+  .cpill-usd { background: rgba(0,229,200,0.14); color: var(--accent2); border: 1px solid rgba(0,229,200,0.28); }
+  .cpill-ars { background: rgba(23,168,245,0.12); color: var(--accent); border: 1px solid rgba(23,168,245,0.25); }
+  .cpill-green { background: rgba(39,217,142,0.14); color: var(--success); border: 1px solid rgba(39,217,142,0.3); }
+
+  .total-value {
+    font-family: var(--font-mono); font-size: 1.2rem; font-weight: 600;
+    letter-spacing: -0.01em; color: var(--text-primary); word-break: break-all; line-height: 1.25;
+  }
+
+  .total-card.t-ana   .total-value { color: var(--accent2); }
+  .total-card.t-iva   .total-value { color: var(--warning); }
+  .total-card.t-total .total-value { color: var(--success); font-size: 1.38rem; font-weight: 700; }
+
+  .total-sub {
+    font-family: var(--font-mono); font-size: 0.76rem;
+    color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .total-card.t-ana   .total-sub { color: rgba(23,168,245,0.55); }
+  .total-card.t-total .total-sub { color: rgba(0,229,200,0.5); }
+
+  .total-hint { font-size: 0.64rem; color: var(--text-muted); margin-top: 2px; }
+
+  /* ================================================================
+     BOTONES
+  ================================================================ */
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px; padding: 8px 16px;
+    border-radius: 8px; font-size: 0.82rem; font-weight: 600; font-family: var(--font-main);
+    cursor: pointer; border: 1px solid transparent; transition: all 0.15s ease;
+    white-space: nowrap; letter-spacing: 0.02em;
+  }
+
+  .btn-primary { background: var(--accent); color: #020d1a; border-color: var(--accent); }
+  .btn-primary:hover { background: #3dbdff; box-shadow: 0 0 18px rgba(23,168,245,0.35); }
+
+  .btn-outline { background: transparent; color: var(--accent); border-color: var(--accent-dim); }
+  .btn-outline:hover { background: var(--accent-glow); border-color: var(--accent); }
+
+  .btn-success { background: var(--success); color: #020d1a; border-color: var(--success); }
+  .btn-success:hover { background: #3deba4; box-shadow: 0 0 18px rgba(39,217,142,0.35); }
+
+  .btn-danger { background: transparent; color: var(--danger); border-color: rgba(245,82,82,0.35); }
+  .btn-danger:hover { background: rgba(245,82,82,0.12); border-color: var(--danger); }
+
+  .btn-ghost { background: transparent; color: var(--text-secondary); border-color: var(--border); }
+  .btn-ghost:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+
+  .btn-sm { padding: 5px 11px; font-size: 0.78rem; }
+
+  /* ACCIONES ROW */
+  .actions-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+  .actions-row .sep { width: 1px; height: 22px; background: var(--border); }
+
+  /* EMPTY STATE */
+  #emptyState {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    flex: 1; gap: 14px; color: var(--text-muted); min-height: 300px;
+  }
+
+  .empty-icon { font-size: 3rem; opacity: 0.25; }
+  .empty-msg { font-size: 0.9rem; text-align: center; line-height: 1.6; }
+
+  /* ================================================================
+     MODAL CONFIGURACIÓN
+  ================================================================ */
+  #modalOverlay {
+    display: none; position: fixed; inset: 0; background: rgba(6,11,20,0.82);
+    z-index: 200; align-items: center; justify-content: center; backdrop-filter: blur(4px);
+  }
+
+  #modalOverlay.open { display: flex; }
+
+  .modal-box {
+    background: var(--bg-card); border: 1px solid var(--border-glow);
+    border-radius: var(--radius-lg); padding: 28px 30px; width: 560px;
+    max-width: 95vw; max-height: 85vh; overflow-y: auto;
+    box-shadow: 0 0 60px rgba(0,0,0,0.7), var(--shadow-glow);
+  }
+
+  .modal-title {
+    font-size: 1rem; font-weight: 700; color: var(--text-primary);
+    margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .modal-close {
+    background: transparent; border: none; color: var(--text-muted);
+    font-size: 1.3rem; cursor: pointer; line-height: 1; padding: 2px 6px;
+    border-radius: 4px; transition: color 0.15s;
+  }
+
+  .modal-close:hover { color: var(--text-primary); }
+
+  #configTable { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+
+  #configTable th {
+    font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--text-muted);
+    text-align: left; padding: 0 8px 8px; border-bottom: 1px solid var(--border);
+  }
+
+  #configTable td { padding: 5px 8px; }
+
+  /* AÑADIR CONCEPTO */
+  .add-concepto-row { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+
+  .add-concepto-row input {
+    flex: 1; background: var(--bg-input); border: 1px dashed var(--border-glow);
+    border-radius: 6px; color: var(--text-primary); padding: 7px 11px;
+    font-size: 0.85rem; font-family: var(--font-main); outline: none; transition: border-color 0.2s;
+  }
+
+  .add-concepto-row input:focus { border-color: var(--accent); border-style: solid; }
+
+  /* TOAST */
+  #toastArea {
+    position: fixed; bottom: 22px; right: 22px; z-index: 999;
+    display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  }
+
+  .toast {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-left: 3px solid var(--success); border-radius: 8px;
+    padding: 11px 18px; font-size: 0.82rem; color: var(--text-primary);
+    box-shadow: var(--shadow); animation: slideIn 0.25s ease, fadeOut 0.35s 2.5s ease forwards;
+    pointer-events: none; max-width: 300px;
+  }
+
+  .toast.error { border-left-color: var(--danger); }
+
+  @keyframes slideIn { from { transform: translateX(30px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  @keyframes fadeOut { to { opacity: 0; transform: translateY(8px); } }
+
+  /* BADGE OPERACIÓN */
+  .badge-op { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 10px; border-radius: 99px; border: 1px solid; }
+  .badge-op.importacion { background: rgba(23,168,245,0.1); color: var(--accent); border-color: rgba(23,168,245,0.3); }
+  .badge-op.exportacion { background: rgba(0,229,200,0.1); color: var(--accent2); border-color: rgba(0,229,200,0.3); }
+  .badge-op.transito    { background: rgba(245,179,23,0.1); color: var(--warning); border-color: rgba(245,179,23,0.3); }
+  .badge-op.deposito    { background: rgba(127,90,240,0.1); color: #9b7df7; border-color: rgba(127,90,240,0.3); }
+
+  /* ================================================================
+     RESPONSIVE
+  ================================================================ */
+  @media (max-width: 1100px) { #panelTotales { grid-template-columns: repeat(2, 1fr); } }
+
+  @media (max-width: 900px) {
+    #main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; overflow: visible; }
+    #sidebar { max-height: 240px; border-right: none; border-bottom: 1px solid var(--border); }
+    #panelTotales { grid-template-columns: repeat(2, 1fr); }
+    .form-grid { grid-template-columns: repeat(2, 1fr); }
+    .form-grid .span-3 { grid-column: span 2; }
+    #content { padding: 16px; }
+    #barraCambio { flex-direction: column; }
+    .barra-item + .barra-item { border-left: none; border-top: 1px solid var(--border); }
+  }
+
+  @media (max-width: 550px) {
+    #header { padding: 0 14px; }
+    #panelTotales { grid-template-columns: 1fr 1fr; }
+    .form-grid { grid-template-columns: 1fr; }
+    .form-grid .span-2, .form-grid .span-3 { grid-column: span 1; }
+  }
+
+  /* UTILIDADES */
+  .hidden { display: none !important; }
+  .flex-end { justify-content: flex-end; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ======================================================  HEADER  -->
+  <header id="header">
+    <div class="header-brand">
+      <div class="header-logo">⚓</div>
+      <div>
+        <div class="header-title">Estudio <span>Carracedo</span></div>
+        <div class="header-subtitle">Gestión de Operaciones Aduaneras</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-outline btn-sm" onclick="abrirConfiguracion()">⚙ Configuración</button>
+      <button class="btn btn-primary btn-sm" onclick="nuevaOperacion()">+ Nueva Operación</button>
+    </div>
+  </header>
+
+  <div id="main">
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-title">Operaciones guardadas</div>
+        <div class="search-wrap">
+          <input type="text" id="searchBox" placeholder="Buscar por código, cliente, proveedor…"
+                 oninput="filtrarOperaciones(this.value)" autocomplete="off" />
+        </div>
+      </div>
+      <div id="operacionesList"></div>
+    </aside>
+
+    <!-- CONTENT -->
+    <main id="content">
+
+      <!-- Estado vacío -->
+      <div id="emptyState">
+        <div class="empty-icon">📋</div>
+        <div class="empty-msg">Seleccioná una operación del listado<br>o creá una nueva para comenzar.</div>
+        <button class="btn btn-primary" onclick="nuevaOperacion()">+ Nueva Operación</button>
+      </div>
+
+      <div id="formSection" class="hidden">
+
+        <!-- ============================================================
+             BARRA GLOBAL: Tipo de cambio del día + % Honorarios
+             Valores persistidos en localStorage de forma independiente.
+             Se aplican a TODOS los cálculos en tiempo real.
+        ============================================================ -->
+        <div id="barraCambio">
+
+          <div class="barra-item">
+            <div class="barra-label">
+              Tipo de cambio del día
+              <span class="barra-pill barra-pill-teal">USD → ARS</span>
+            </div>
+            <input type="number" id="gTipoCambio" class="barra-input"
+                   placeholder="ej. 1390" min="0" step="0.01"
+                   oninput="guardarGlobales(); recalcular()" />
+            <div class="barra-hint" id="hintCambio">$ — por dólar</div>
+          </div>
+
+          <div class="barra-item">
+            <div class="barra-label">
+              Honorarios
+              <span class="barra-pill barra-pill-warn">% sobre Valor ANA</span>
+            </div>
+            <input type="number" id="gPctHonorarios" class="barra-input pct"
+                   placeholder="2" min="0" max="100" step="0.01"
+                   oninput="guardarGlobales(); recalcular(); actualizarBadgeHon()" />
+            <div class="barra-hint">Porcentaje editable · base Valor ANA (USD)</div>
+          </div>
+
+        </div><!-- /barraCambio -->
+
+        <!-- Acciones -->
+        <div class="actions-row">
+          <span id="opStatusBadge" class="badge-op importacion">Importación</span>
+          <div class="sep"></div>
+          <button class="btn btn-success btn-sm" onclick="guardarOperacion()">💾 Guardar</button>
+          <button class="btn btn-outline btn-sm" onclick="duplicarOperacion()">⎘ Duplicar</button>
+          <button class="btn btn-danger btn-sm" onclick="eliminarOperacion()">🗑 Eliminar</button>
+          <div style="flex:1"></div>
+          <span id="opFechaGuardado" style="font-size:0.72rem;color:var(--text-muted);"></span>
+        </div>
+
+        <!-- 1. Datos de la operación -->
+        <div class="card">
+          <div class="card-title"><span class="dot"></span>Datos de la Operación</div>
+          <div class="form-grid">
+            <div class="field">
+              <label>Código / Nº Operación</label>
+              <input type="text" id="fCodigo" placeholder="ej. IMP-2024-001" oninput="marcarModificado()" />
+            </div>
+            <div class="field">
+              <label>Cliente</label>
+              <input type="text" id="fCliente" placeholder="Nombre del cliente" oninput="marcarModificado()" />
+            </div>
+            <div class="field">
+              <label>Proveedor</label>
+              <input type="text" id="fProveedor" placeholder="Nombre del proveedor" oninput="marcarModificado()" />
+            </div>
+            <div class="field">
+              <label>Tipo de Operación</label>
+              <select id="fTipo" onchange="marcarModificado(); actualizarBadge()">
+                <option value="importacion">Importación</option>
+                <option value="exportacion">Exportación</option>
+                <option value="transito">Tránsito</option>
+                <option value="deposito">Depósito</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Fecha</label>
+              <input type="date" id="fFecha" oninput="marcarModificado()" />
+            </div>
+            <div class="field">
+              <label>Valor ANA <span class="ctag">USD</span></label>
+              <input type="number" id="fValorANA" placeholder="0.00" min="0" step="0.01"
+                     oninput="marcarModificado(); recalcular()" />
+            </div>
+            <div class="field span-3">
+              <label>Observaciones</label>
+              <textarea id="fObservaciones" placeholder="Notas adicionales sobre la operación…"
+                        oninput="marcarModificado()"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Conceptos de costos (en ARS) -->
+        <div class="card">
+          <div class="card-title">
+            <span class="dot"></span>Conceptos de Costos
+            <span style="font-size:0.6rem;color:var(--text-muted);font-weight:400;text-transform:none;letter-spacing:0;margin-left:2px;">(importes en ARS)</span>
+          </div>
+          <table id="conceptosTable">
+            <thead>
+              <tr>
+                <th style="width:52%">Concepto</th>
+                <th style="width:33%;text-align:right">Importe (ARS)</th>
+                <th style="width:15%">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="conceptosTbody"></tbody>
+            <!-- Fila honorarios: calculada en USD y convertida a ARS -->
+            <tbody>
+              <tr class="row-honorarios">
+                <td>
+                  <span class="hlbl">Honorarios</span>
+                  <span class="hbadge" id="badgeHon">2,00% del Valor ANA (USD)</span>
+                </td>
+                <td>
+                  <div class="hdual">
+                    <span class="husd" id="honUSD">USD 0,00</span>
+                    <span class="hsep">|</span>
+                    <span class="hars" id="honARS">ARS 0</span>
+                  </div>
+                </td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="add-concepto-row">
+            <input type="text" id="nuevoNombre" placeholder="Nombre del nuevo concepto" />
+            <input type="number" id="nuevoValor" placeholder="Importe ARS" min="0"
+                   style="width:155px;background:var(--bg-input);border:1px dashed var(--border-glow);
+                          border-radius:6px;color:var(--accent2);padding:7px 11px;
+                          font-size:0.85rem;font-family:var(--font-mono);outline:none;" />
+            <button class="btn btn-outline btn-sm" onclick="agregarConcepto()">+ Agregar</button>
+          </div>
+        </div>
+
+        <!-- 3. Panel de totales -->
+        <div id="panelTotales">
+
+          <!-- Valor ANA (USD principal / ARS secundario) -->
+          <div class="total-card t-ana">
+            <div class="total-label">Valor ANA</div>
+            <div class="total-value"><span class="cpill cpill-usd">USD</span><span id="tANAval">0,00</span></div>
+            <div class="total-sub" id="tANAars">≈ ARS —</div>
+            <div class="total-hint">Base de cálculo · en dólares</div>
+          </div>
+
+          <!-- Subtotal ARS -->
+          <div class="total-card t-neto">
+            <div class="total-label">Subtotal sin IVA</div>
+            <div class="total-value"><span class="cpill cpill-ars">ARS</span><span id="tNetoVal">0</span></div>
+            <div class="total-hint">Conceptos ARS + Honorarios convertidos</div>
+          </div>
+
+          <!-- IVA 21% ARS -->
+          <div class="total-card t-iva">
+            <div class="total-label">IVA (21%)</div>
+            <div class="total-value"><span class="cpill cpill-ars">ARS</span><span id="tIVAVal">0</span></div>
+            <div class="total-hint">21% sobre subtotal ARS</div>
+          </div>
+
+          <!-- Total final ARS + equivalente USD -->
+          <div class="total-card t-total">
+            <div class="total-label">Total con IVA</div>
+            <div class="total-value">
+              <span class="cpill cpill-green">ARS</span><span id="tFinalVal">0</span>
+            </div>
+            <div class="total-sub" id="tFinalUSD">≈ USD —</div>
+            <div class="total-hint" style="color:var(--success);opacity:0.6;">Importe final</div>
+          </div>
+
+        </div><!-- /panelTotales -->
+
+      </div><!-- /formSection -->
+
+    </main>
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- MODAL CONFIGURACIÓN -->
+<div id="modalOverlay" onclick="cerrarModalSiAfuera(event)">
+  <div class="modal-box">
+    <div class="modal-title">
+      <span>⚙ Configuración de Costos Base</span>
+      <button class="modal-close" onclick="cerrarConfiguracion()">✕</button>
+    </div>
+    <p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:16px;line-height:1.5;">
+      Estos valores en ARS se usan como predeterminados al crear una nueva operación.
+      Los cambios se guardan en el navegador.
+    </p>
+    <table id="configTable">
+      <thead><tr><th>Concepto</th><th>Importe (ARS)</th><th>—</th></tr></thead>
+      <tbody id="configTbody"></tbody>
+    </table>
+    <div class="add-concepto-row" style="margin-top:0;margin-bottom:16px;">
+      <input type="text" id="cfgNuevoNombre" placeholder="Nuevo concepto base" />
+      <input type="number" id="cfgNuevoValor" placeholder="Importe ARS" min="0"
+             style="width:140px;background:var(--bg-input);border:1px dashed var(--border-glow);
+                    border-radius:6px;color:var(--accent2);padding:7px 11px;
+                    font-size:0.85rem;font-family:var(--font-mono);outline:none;" />
+      <button class="btn btn-outline btn-sm" onclick="cfgAgregarConcepto()">+ Agregar</button>
+    </div>
+    <div class="actions-row flex-end">
+      <button class="btn btn-ghost btn-sm" onclick="cerrarConfiguracion()">Cancelar</button>
+      <button class="btn btn-success btn-sm" onclick="guardarConfiguracion()">Guardar configuración</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastArea"></div>
+
+<script>
+/* ================================================================
+   CONSTANTES
+================================================================ */
+const CONCEPTOS_SISTEMA = [
+  { nombre: 'Digitalización',         valor: 250000 },
+  { nombre: 'ANMAT',                   valor: 200000 },
+  { nombre: 'Acarreo',                 valor: 390000 },
+  { nombre: 'Ingreso zona primaria',   valor: 200000 },
+  { nombre: 'Manejo de documentación', valor: 250000 },
+];
+
+let estado = {
+  operaciones: [],
+  operacionActualId: null,
+  conceptosActuales: [],
+  modificado: false,
+};
+
+/* ================================================================
+   FORMATEADORES
+================================================================ */
+/** ARS sin decimales */
+const fmtARS = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+/** USD con 2 decimales */
+const fmtUSD = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/* ================================================================
+   VALORES GLOBALES: tipoCambio y % honorarios
+   Se guardan de forma independiente en localStorage.
+   Son valores del día, compartidos en toda la sesión.
+================================================================ */
+function cargarGlobales() {
+  const tc  = localStorage.getItem('aduanaops_tipoCambio');
+  const pct = localStorage.getItem('aduanaops_pctHonorarios');
+  return {
+    tipoCambio:    tc  !== null ? parseFloat(tc)  : 1390,
+    pctHonorarios: pct !== null ? parseFloat(pct) : 2,
+  };
+}
+
+function guardarGlobales() {
+  const tc  = parseFloat(document.getElementById('gTipoCambio').value)    || 0;
+  const pct = parseFloat(document.getElementById('gPctHonorarios').value) || 0;
+  localStorage.setItem('aduanaops_tipoCambio',    tc);
+  localStorage.setItem('aduanaops_pctHonorarios', pct);
+  // Actualizar hint visual
+  document.getElementById('hintCambio').textContent =
+    tc > 0 ? `$ ${fmtARS.format(tc)} por dólar` : '$ — por dólar';
+}
+
+function renderGlobales() {
+  const g = cargarGlobales();
+  document.getElementById('gTipoCambio').value    = g.tipoCambio;
+  document.getElementById('gPctHonorarios').value = g.pctHonorarios;
+  document.getElementById('hintCambio').textContent =
+    g.tipoCambio > 0 ? `$ ${fmtARS.format(g.tipoCambio)} por dólar` : '$ — por dólar';
+}
+
+/* ================================================================
+   PERSISTENCIA
+================================================================ */
+function cargarDesdeStorage() {
+  const ops = localStorage.getItem('aduanaops_operaciones');
+  if (ops) { try { estado.operaciones = JSON.parse(ops); } catch (e) {} }
+}
+
+function persistirOperaciones() {
+  localStorage.setItem('aduanaops_operaciones', JSON.stringify(estado.operaciones));
+}
+
+function cargarConfiguracion() {
+  const cfg = localStorage.getItem('aduanaops_config');
+  if (cfg) { try { return JSON.parse(cfg); } catch (e) {} }
+  return CONCEPTOS_SISTEMA.map(c => ({ ...c }));
+}
+
+function persistirConfiguracion(conceptos) {
+  localStorage.setItem('aduanaops_config', JSON.stringify(conceptos));
+}
+
+/* ================================================================
+   RENDER SIDEBAR
+================================================================ */
+function renderListado(filtro = '') {
+  const contenedor = document.getElementById('operacionesList');
+  const filtroLow  = filtro.toLowerCase();
+
+  const filtradas = estado.operaciones.filter(op => {
+    if (!filtro) return true;
+    return (
+      (op.codigo    || '').toLowerCase().includes(filtroLow) ||
+      (op.cliente   || '').toLowerCase().includes(filtroLow) ||
+      (op.proveedor || '').toLowerCase().includes(filtroLow)
+    );
+  });
+
+  if (filtradas.length === 0) {
+    contenedor.innerHTML = `<div class="op-empty">
+      ${filtro ? 'Sin resultados para esa búsqueda.' : 'No hay operaciones guardadas aún.'}
+    </div>`;
+    return;
+  }
+
+  const ordenadas = [...filtradas].sort((a, b) => (b.fechaGuardado || 0) - (a.fechaGuardado || 0));
+
+  contenedor.innerHTML = ordenadas.map(op => `
+    <div class="op-item ${op.id === estado.operacionActualId ? 'active' : ''}"
+         onclick="seleccionarOperacion('${op.id}')">
+      <div class="op-item-code">${escapeHtml(op.codigo || 'SIN CÓDIGO')}</div>
+      <div class="op-item-client">${escapeHtml(op.cliente || 'Sin cliente')}</div>
+      <div class="op-item-meta">
+        <span class="op-item-type">${capitalizar(op.tipo || 'importacion')}</span>
+        <span>${escapeHtml(op.fecha || '')}</span>
+      </div>
+      <button class="op-item-delete" title="Eliminar operación"
+              onclick="eliminarDesdeListado(event, '${op.id}')">🗑</button>
+    </div>
+  `).join('');
+}
+
+/* ================================================================
+   OPERACIONES CRUD
+================================================================ */
+function generarId() {
+  return 'op_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+}
+
+function nuevaOperacion() {
+  if (estado.modificado && !confirmarDescarte()) return;
+  const configBase = cargarConfiguracion();
+
+  const nueva = {
+    id: generarId(),
+    codigo: '', cliente: '', proveedor: '',
+    tipo: 'importacion', fecha: hoyISO(),
+    valorANA: 0,            // en USD
+    observaciones: '',
+    conceptos: configBase.map(c => ({ ...c })),  // en ARS
+    fechaGuardado: null,
+  };
+
+  estado.operacionActualId = nueva.id;
+  estado.conceptosActuales = nueva.conceptos;
+  estado.operaciones.push(nueva);
+
+  abrirFormulario(nueva);
+  renderListado(document.getElementById('searchBox').value);
+  estado.modificado = true;
+}
+
+function seleccionarOperacion(id) {
+  if (estado.modificado && !confirmarDescarte()) return;
+  const op = estado.operaciones.find(o => o.id === id);
+  if (!op) return;
+
+  estado.operacionActualId = id;
+  estado.conceptosActuales = op.conceptos.map(c => ({ ...c }));
+  estado.modificado = false;
+
+  abrirFormulario(op);
+  renderListado(document.getElementById('searchBox').value);
+}
+
+function abrirFormulario(op) {
+  document.getElementById('emptyState').classList.add('hidden');
+  document.getElementById('formSection').classList.remove('hidden');
+
+  document.getElementById('fCodigo').value        = op.codigo        || '';
+  document.getElementById('fCliente').value       = op.cliente       || '';
+  document.getElementById('fProveedor').value     = op.proveedor     || '';
+  document.getElementById('fTipo').value          = op.tipo          || 'importacion';
+  document.getElementById('fFecha').value         = op.fecha         || hoyISO();
+  document.getElementById('fValorANA').value      = op.valorANA      || '';
+  document.getElementById('fObservaciones').value = op.observaciones || '';
+
+  actualizarBadge();
+  actualizarBadgeHon();
+  renderConceptos();
+  recalcular();
+
+  const el = document.getElementById('opFechaGuardado');
+  if (op.fechaGuardado) {
+    el.textContent = `Guardado: ${new Date(op.fechaGuardado).toLocaleString('es-AR')}`;
+    el.style.color = 'var(--text-muted)';
+  } else {
+    el.textContent = '⚠ Sin guardar';
+    el.style.color = 'var(--warning)';
+  }
+}
+
+function guardarOperacion() {
+  if (!estado.operacionActualId) return;
+  const idx = estado.operaciones.findIndex(o => o.id === estado.operacionActualId);
+  if (idx === -1) return;
+
+  estado.operaciones[idx] = {
+    ...estado.operaciones[idx],
+    codigo:        document.getElementById('fCodigo').value.trim(),
+    cliente:       document.getElementById('fCliente').value.trim(),
+    proveedor:     document.getElementById('fProveedor').value.trim(),
+    tipo:          document.getElementById('fTipo').value,
+    fecha:         document.getElementById('fFecha').value,
+    valorANA:      parseFloat(document.getElementById('fValorANA').value) || 0,
+    observaciones: document.getElementById('fObservaciones').value.trim(),
+    conceptos:     estado.conceptosActuales.map(c => ({ ...c })),
+    fechaGuardado: Date.now(),
+  };
+
+  persistirOperaciones();
+  estado.modificado = false;
+
+  const el = document.getElementById('opFechaGuardado');
+  el.textContent = `Guardado: ${new Date().toLocaleString('es-AR')}`;
+  el.style.color = 'var(--text-muted)';
+
+  renderListado(document.getElementById('searchBox').value);
+  toast('Operación guardada correctamente ✓');
+}
+
+function eliminarDesdeListado(event, id) {
+  event.stopPropagation();
+  if (!confirm('¿Eliminar esta operación? Esta acción no se puede deshacer.')) return;
+
+  estado.operaciones = estado.operaciones.filter(o => o.id !== id);
+  persistirOperaciones();
+
+  if (estado.operacionActualId === id) {
+    estado.operacionActualId = null;
+    estado.conceptosActuales = [];
+    estado.modificado = false;
+    document.getElementById('emptyState').classList.remove('hidden');
+    document.getElementById('formSection').classList.add('hidden');
+  }
+
+  renderListado(document.getElementById('searchBox').value);
+  toast('Operación eliminada.', 'error');
+}
+
+function eliminarOperacion() {
+  if (!estado.operacionActualId) return;
+  if (!confirm('¿Eliminar esta operación? Esta acción no se puede deshacer.')) return;
+
+  estado.operaciones = estado.operaciones.filter(o => o.id !== estado.operacionActualId);
+  persistirOperaciones();
+
+  estado.operacionActualId = null;
+  estado.conceptosActuales = [];
+  estado.modificado = false;
+
+  document.getElementById('emptyState').classList.remove('hidden');
+  document.getElementById('formSection').classList.add('hidden');
+  renderListado(document.getElementById('searchBox').value);
+  toast('Operación eliminada.', 'error');
+}
+
+function duplicarOperacion() {
+  if (!estado.operacionActualId) return;
+  const op = estado.operaciones.find(o => o.id === estado.operacionActualId);
+  if (!op) return;
+
+  const copia = {
+    ...op,
+    id: generarId(),
+    codigo: (op.codigo || 'OP') + '-COPIA',
+    fechaGuardado: null,
+    conceptos: op.conceptos.map(c => ({ ...c })),
+  };
+
+  estado.operaciones.push(copia);
+  estado.operacionActualId = copia.id;
+  estado.conceptosActuales = copia.conceptos.map(c => ({ ...c }));
+  estado.modificado = true;
+
+  abrirFormulario(copia);
+  renderListado(document.getElementById('searchBox').value);
+  toast('Operación duplicada. Guardá para confirmar.');
+}
+
+/* ================================================================
+   CONCEPTOS DE COSTOS (en ARS)
+================================================================ */
+function renderConceptos() {
+  const tbody = document.getElementById('conceptosTbody');
+  tbody.innerHTML = '';
+
+  estado.conceptosActuales.forEach((c, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>
+        <input type="text" class="concepto-nombre" value="${escapeHtml(c.nombre)}"
+               oninput="actualizarConcepto(${i},'nombre',this.value); marcarModificado()" />
+      </td>
+      <td style="text-align:right">
+        <input type="number" class="concepto-valor" value="${c.valor}" min="0" step="1"
+               oninput="actualizarConcepto(${i},'valor',this.value); recalcular(); marcarModificado()" />
+      </td>
+      <td>
+        <button class="btn-del-concepto" onclick="eliminarConcepto(${i})" title="Eliminar">✕</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function actualizarConcepto(idx, campo, valor) {
+  if (!estado.conceptosActuales[idx]) return;
+  estado.conceptosActuales[idx][campo] = campo === 'valor' ? parseFloat(valor) || 0 : valor;
+}
+
+function agregarConcepto() {
+  const nombre = document.getElementById('nuevoNombre').value.trim();
+  const valor  = parseFloat(document.getElementById('nuevoValor').value) || 0;
+
+  if (!nombre) { toast('Ingresá un nombre para el concepto.', 'error'); document.getElementById('nuevoNombre').focus(); return; }
+
+  estado.conceptosActuales.push({ nombre, valor });
+  document.getElementById('nuevoNombre').value = '';
+  document.getElementById('nuevoValor').value  = '';
+
+  renderConceptos(); recalcular(); marcarModificado();
+}
+
+function eliminarConcepto(idx) {
+  estado.conceptosActuales.splice(idx, 1);
+  renderConceptos(); recalcular(); marcarModificado();
+}
+
+/* ================================================================
+   CÁLCULO DE TOTALES
+   ─────────────────────────────────────────────────────────────────
+   · valorANA         → en USD (ingresado por el usuario)
+   · honorariosUSD    = valorANA × (pct / 100)
+   · honorariosARS    = honorariosUSD × tipoCambio
+   · conceptosARS     = suma de conceptos fijos (en ARS)
+   · subtotalARS      = conceptosARS + honorariosARS
+   · ivaARS           = subtotalARS × 0,21
+   · totalARS         = subtotalARS + ivaARS
+   · totalUSD         = totalARS / tipoCambio  (si tc > 0)
+================================================================ */
+function recalcular() {
+  const valorANA = parseFloat(document.getElementById('fValorANA').value)      || 0;
+  const tc       = parseFloat(document.getElementById('gTipoCambio').value)    || 0;
+  const pct      = parseFloat(document.getElementById('gPctHonorarios').value) || 0;
+
+  const honorariosUSD = valorANA * (pct / 100);
+  const honorariosARS = tc > 0 ? honorariosUSD * tc : 0;
+
+  const conceptosARS  = estado.conceptosActuales.reduce((a, c) => a + (parseFloat(c.valor) || 0), 0);
+
+  const subtotalARS   = conceptosARS + honorariosARS;
+  const ivaARS        = subtotalARS * 0.21;
+  const totalARS      = subtotalARS + ivaARS;
+  const totalUSD      = tc > 0 ? totalARS / tc : 0;
+  const anaEnARS      = tc > 0 ? valorANA * tc : 0;
+
+  /* -- Fila honorarios -- */
+  document.getElementById('honUSD').textContent = `USD ${fmtUSD.format(honorariosUSD)}`;
+  document.getElementById('honARS').textContent = `ARS ${fmtARS.format(honorariosARS)}`;
+
+  /* -- Tarjetas totales -- */
+  document.getElementById('tANAval').textContent  = fmtUSD.format(valorANA);
+  document.getElementById('tANAars').textContent  = tc > 0 ? `≈ ARS ${fmtARS.format(anaEnARS)}` : '≈ ARS —';
+
+  document.getElementById('tNetoVal').textContent = fmtARS.format(subtotalARS);
+
+  document.getElementById('tIVAVal').textContent  = fmtARS.format(ivaARS);
+
+  document.getElementById('tFinalVal').textContent = fmtARS.format(totalARS);
+  document.getElementById('tFinalUSD').textContent  = tc > 0 ? `≈ USD ${fmtUSD.format(totalUSD)}` : '≈ USD —';
+}
+
+/* ================================================================
+   CONFIGURACIÓN MODAL (costos base en ARS)
+================================================================ */
+let configTemp = [];
+
+function abrirConfiguracion() {
+  configTemp = cargarConfiguracion().map(c => ({ ...c }));
+  renderConfigTabla();
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function cerrarConfiguracion() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+function cerrarModalSiAfuera(event) {
+  if (event.target.id === 'modalOverlay') cerrarConfiguracion();
+}
+
+function renderConfigTabla() {
+  const tbody = document.getElementById('configTbody');
+  tbody.innerHTML = '';
+
+  configTemp.forEach((c, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="text" class="concepto-nombre" style="width:100%" value="${escapeHtml(c.nombre)}"
+                 oninput="configTemp[${i}].nombre = this.value" /></td>
+      <td><input type="number" class="concepto-valor" style="width:100%" value="${c.valor}" min="0" step="1"
+                 oninput="configTemp[${i}].valor = parseFloat(this.value) || 0" /></td>
+      <td><button class="btn-del-concepto" onclick="cfgEliminar(${i})">✕</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function cfgAgregarConcepto() {
+  const nombre = document.getElementById('cfgNuevoNombre').value.trim();
+  const valor  = parseFloat(document.getElementById('cfgNuevoValor').value) || 0;
+  if (!nombre) { toast('Ingresá un nombre para el concepto.', 'error'); return; }
+  configTemp.push({ nombre, valor });
+  document.getElementById('cfgNuevoNombre').value = '';
+  document.getElementById('cfgNuevoValor').value  = '';
+  renderConfigTabla();
+}
+
+function cfgEliminar(idx) {
+  configTemp.splice(idx, 1);
+  renderConfigTabla();
+}
+
+function guardarConfiguracion() {
+  persistirConfiguracion(configTemp);
+  cerrarConfiguracion();
+  toast('Configuración guardada. Se aplicará en nuevas operaciones ✓');
+}
+
+/* ================================================================
+   BÚSQUEDA
+================================================================ */
+function filtrarOperaciones(valor) { renderListado(valor); }
+
+/* ================================================================
+   HELPERS UI
+================================================================ */
+function actualizarBadge() {
+  const tipo  = document.getElementById('fTipo').value;
+  const badge = document.getElementById('opStatusBadge');
+  badge.className   = 'badge-op ' + tipo;
+  badge.textContent = capitalizar(tipo);
+}
+
+function actualizarBadgeHon() {
+  const pct = parseFloat(document.getElementById('gPctHonorarios').value) || 0;
+  document.getElementById('badgeHon').textContent = `${fmtUSD.format(pct)}% del Valor ANA (USD)`;
+}
+
+function marcarModificado() {
+  if (!estado.modificado) {
+    estado.modificado = true;
+    const el = document.getElementById('opFechaGuardado');
+    el.textContent = '● Cambios sin guardar';
+    el.style.color = 'var(--warning)';
+  }
+}
+
+function confirmarDescarte() {
+  return confirm('Hay cambios sin guardar. ¿Descartarlos y continuar?');
+}
+
+function toast(msg, tipo = 'ok') {
+  const area = document.getElementById('toastArea');
+  const el   = document.createElement('div');
+  el.className   = 'toast' + (tipo === 'error' ? ' error' : '');
+  el.textContent = msg;
+  area.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function hoyISO() { return new Date().toISOString().split('T')[0]; }
+function capitalizar(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+/* ================================================================
+   DATOS DE EJEMPLO (valorANA ahora en USD)
+================================================================ */
+function cargarDatosEjemplo() {
+  const cb = cargarConfiguracion();
+  estado.operaciones = [
+    {
+      id: generarId(), codigo: 'IMP-2024-001',
+      cliente: 'Tech Solutions S.A.', proveedor: 'Shenzhen Electronics Co.',
+      tipo: 'importacion', fecha: '2024-11-10',
+      valorANA: 62500,   // USD
+      observaciones: 'Importación de componentes electrónicos. Bultos: 48. Peso: 1.200 kg.',
+      conceptos: cb.map(c => ({ ...c })), fechaGuardado: Date.now() - 86400000 * 3,
+    },
+    {
+      id: generarId(), codigo: 'EXP-2024-015',
+      cliente: 'Agro Export Ltda.', proveedor: 'Granos del Sur S.R.L.',
+      tipo: 'exportacion', fecha: '2024-11-18',
+      valorANA: 38000,   // USD
+      observaciones: 'Exportación de granos. Destino: Rotterdam. Incoterm: FOB.',
+      conceptos: cb.map(c => ({ ...c })), fechaGuardado: Date.now() - 86400000,
+    },
+    {
+      id: generarId(), codigo: 'TRN-2024-008',
+      cliente: 'Logística Total S.A.', proveedor: 'Global Freight Co.',
+      tipo: 'transito', fecha: '2024-11-20',
+      valorANA: 15000,   // USD
+      observaciones: 'Tránsito hacia Montevideo. Carga general. Camión.',
+      conceptos: cb.map(c => ({ ...c })), fechaGuardado: Date.now(),
+    },
+  ];
+  persistirOperaciones();
+}
+
+/* ================================================================
+   INICIALIZACIÓN
+================================================================ */
+(function init() {
+  cargarDesdeStorage();
+  if (estado.operaciones.length === 0) cargarDatosEjemplo();
+
+  // Cargar tipo de cambio y % honorarios en los inputs
+  renderGlobales();
+
+  renderListado();
+
+  if (estado.operaciones.length > 0) {
+    const primera = [...estado.operaciones].sort(
+      (a, b) => (b.fechaGuardado || 0) - (a.fechaGuardado || 0)
+    )[0];
+    seleccionarOperacion(primera.id);
+  }
+
+  // Ctrl+S para guardar
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+      e.preventDefault();
+      if (estado.operacionActualId) guardarOperacion();
+    }
+  });
+})();
+</script>
+</body>
+</html>
